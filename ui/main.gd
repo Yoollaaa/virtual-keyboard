@@ -1,4 +1,5 @@
 extends Control
+const SESSIONS_FILE := "user://sessions.csv"
 
 var client: WsClient
 var controller: InputController
@@ -14,6 +15,7 @@ var debug_label: Label
 var _last_frame: Variant = null
 var _frame_count: int = 0
 var _phrase_counter: int = 0
+var _session_counter: int = 0
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
@@ -55,6 +57,7 @@ func _ready() -> void:
 	session = SessionLogic.new()
 	session.session_finished.connect(_on_session_finished)
 	_start_session(SessionLogic.Mode.FREE)
+	print("File sesi: ", ProjectSettings.globalize_path(SESSIONS_FILE))
 
 	client = WsClient.new()
 	add_child(client)
@@ -127,15 +130,32 @@ func _on_tracking_back() -> void:
 func _on_session_finished() -> void:
 	controller.input_enabled = false
 	controller.text_logic.finalize()
+	_session_counter += 1
 	var summary: Dictionary = session.build_summary(controller.text_logic.get_text())
-	var line: String = "SESI SELESAI | hasil ketikan: \"%s\"" % summary["typed_text"]
-	if summary["mode"] == "TEST":
-		line += "\nacuan: \"%s\"" % summary["reference_text"]
-	if summary["interrupted"]:
-		line += "\n(sesi ditandai TERGANGGU: %d kali)" % summary["interruption_count"]
-	line += "\nWPM dan TER ditambahkan di tahap berikutnya."
-	result_label.text = line
-	print(summary)
+	var session_id: String = "%d-%d" % [int(Time.get_unix_time_from_system()), _session_counter]
+	var record: Dictionary = SessionRecord.build(summary, session_id, Time.get_datetime_string_from_system())
+	var saved: bool = SessionStore.append_csv(SESSIONS_FILE, record)
+	var sent: bool = false
+	if record["mode"] == "TEST" and client.is_open():
+		client.send_text(SessionRecord.server_message(record))
+		sent = true
+	result_label.text = _result_text(record, saved, sent)
+	print(record)
+
+func _result_text(record: Dictionary, saved: bool, sent: bool) -> String:
+	var t: String = "SESI SELESAI (%s)\nhasil ketikan: \"%s\"" % [record["mode"], record["typed_text"]]
+	if record["mode"] == "TEST":
+		t += "\nacuan: \"%s\"" % record["reference_text"]
+		t += "\nWPM: %.1f | TER: %.1f%%" % [record["wpm"], record["ter_percent"]]
+	else:
+		t += "\nWPM: %.1f" % record["wpm"]
+	t += " | ketukan: %d" % record["keystrokes"]
+	if record["interrupted"]:
+		t += "\n(ditandai TERGANGGU: %d kali)" % record["interruption_count"]
+	t += "\ndisimpan ke file: " + ("ya" if saved else "GAGAL")
+	if record["mode"] == "TEST":
+		t += " | dikirim ke server: " + ("ya" if sent else "tidak (server tidak terhubung)")
+	return t
 
 func _on_free_pressed() -> void:
 	_start_session(SessionLogic.Mode.FREE)

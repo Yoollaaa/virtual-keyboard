@@ -132,3 +132,19 @@ func test_input_after_finish_is_ignored():
 	s.note_input(50.0)
 	assert_eq(s.state, SessionLogic.State.FINISHED)
 	assert_eq(s.build_summary("")["active_seconds"], 0.0)
+
+func test_keystroke_count_only_while_running():
+	s.begin(SessionLogic.Mode.TEST)
+	s.note_input(0.0)
+	s.note_input(1.0)
+	s.note_input(2.0)
+	s.finish(5.0)
+	s.note_input(9.0)
+	assert_eq(s.keystroke_count, 3)
+	assert_eq(s.build_summary("abc")["keystrokes"], 3)
+
+func test_keystroke_count_resets_on_begin():
+	s.begin(SessionLogic.Mode.TEST)
+	s.note_input(0.0)
+	s.begin(SessionLogic.Mode.TEST)
+	assert_eq(s.keystroke_count, 0)

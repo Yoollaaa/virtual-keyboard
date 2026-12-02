@@ -24,6 +24,7 @@ var reference_text: String = ""
 var phrase_index: int = 0
 var was_interrupted: bool = false
 var interruption_count: int = 0
+var keystroke_count: int = 0
 
 var _elapsed_before: float = 0.0
 var _segment_start: float = 0.0
@@ -35,6 +36,7 @@ func begin(p_mode: int, p_phrase_index: int = 0) -> void:
 	mode = p_mode
 	was_interrupted = false
 	interruption_count = 0
+	keystroke_count = 0
 	_elapsed_before = 0.0
 	_segment_start = 0.0
 	_first_input = -1.0
@@ -55,6 +57,7 @@ func note_input(now: float) -> void:
 		_set_state(State.RUNNING)
 	if state == State.RUNNING:
 		_last_input = now
+		keystroke_count += 1
 
 ## Waktu yang sudah berjalan (detik), tidak termasuk saat timer berhenti.
 func elapsed(now: float) -> float:
@@ -116,6 +119,7 @@ func build_summary(typed_text: String) -> Dictionary:
 		"active_seconds": active,
 		"interrupted": was_interrupted,
 		"interruption_count": interruption_count,
+		"keystrokes": keystroke_count,
 	}
 
 func _set_state(new_state: int) -> void:
