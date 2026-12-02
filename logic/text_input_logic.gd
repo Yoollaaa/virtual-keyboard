@@ -31,8 +31,8 @@ func tap(label: String, now: float) -> void:
 			_confirm_pending()
 			_buffer += " "
 		"ENTER":
-			_confirm_pending()
 			if mode == Mode.FREE:
+				_confirm_pending()
 				_buffer += "\n"
 		"DELETE":
 			if _pending != "":
@@ -78,3 +78,6 @@ func _clear_pending() -> void:
 	_pending = ""
 	_pending_label = ""
 	_tap_count = 0
+	
+func finalize() -> void:
+	_confirm_pending()

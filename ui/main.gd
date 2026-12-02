@@ -2,32 +2,59 @@ extends Control
 
 var client: WsClient
 var controller: InputController
+var session: SessionLogic
+
+var reference_label: Label
 var text_label: Label
+var timer_label: Label
 var status_label: Label
+var result_label: Label
 var debug_label: Label
+
 var _last_frame: Variant = null
 var _frame_count: int = 0
+var _phrase_counter: int = 0
 
 func _now() -> float:
 	return Time.get_ticks_msec() / 1000.0
 
+func _make_label(pos: Vector2, font_size: int) -> Label:
+	var l := Label.new()
+	l.position = pos
+	l.add_theme_font_size_override("font_size", font_size)
+	add_child(l)
+	return l
+
+func _make_button(caption: String, pos: Vector2, handler: Callable) -> Button:
+	var b := Button.new()
+	b.text = caption
+	b.position = pos
+	b.size = Vector2(140, 36)
+	b.pressed.connect(handler)
+	add_child(b)
+	return b
+
 func _ready() -> void:
-	text_label = Label.new()
-	text_label.position = Vector2(20, 20)
-	text_label.add_theme_font_size_override("font_size", 32)
-	add_child(text_label)
+	_make_button("Mode Bebas", Vector2(20, 10), _on_free_pressed)
+	_make_button("Mode Tes", Vector2(170, 10), _on_test_pressed)
+	_make_button("Selesai", Vector2(320, 10), _on_finish_pressed)
+	_make_button("Debug", Vector2(470, 10), _on_debug_pressed)
 
-	status_label = Label.new()
-	status_label.position = Vector2(20, 100)
-	add_child(status_label)
-
-	debug_label = Label.new()
-	debug_label.position = Vector2(20, 160)
-	debug_label.add_theme_font_size_override("font_size", 20)
-	add_child(debug_label)
+	reference_label = _make_label(Vector2(20, 60), 24)
+	text_label = _make_label(Vector2(20, 105), 32)
+	timer_label = _make_label(Vector2(20, 165), 20)
+	status_label = _make_label(Vector2(20, 195), 18)
+	result_label = _make_label(Vector2(20, 225), 20)
+	debug_label = _make_label(Vector2(20, 330), 16)
 
 	controller = InputController.new()
 	controller.zone_tapped.connect(_on_zone_tapped)
+	controller.monitor.disconnected.connect(_on_tracking_lost)
+	controller.monitor.recovered.connect(_on_tracking_back)
+
+	session = SessionLogic.new()
+	session.session_finished.connect(_on_session_finished)
+	_start_session(SessionLogic.Mode.FREE)
 
 	client = WsClient.new()
 	add_child(client)
@@ -35,11 +62,47 @@ func _ready() -> void:
 	client.connection_closed.connect(_on_closed)
 	client.connect_to_server("ws://127.0.0.1:8765")
 
+func _start_session(p_mode: int) -> void:
+	controller.text_logic.reset()
+	if p_mode == SessionLogic.Mode.TEST:
+		controller.text_logic.mode = TextInputLogic.Mode.TEST
+	else:
+		controller.text_logic.mode = TextInputLogic.Mode.FREE
+	controller.input_enabled = true
+	session.begin(p_mode, _phrase_counter)
+	if p_mode == SessionLogic.Mode.TEST:
+		_phrase_counter += 1
+	result_label.text = ""
+
 func _process(_delta: float) -> void:
-	controller.tick(_now())
+	var now: float = _now()
+	controller.tick(now)
+	session.update(now)
+	if session.mode == SessionLogic.Mode.TEST:
+		reference_label.text = "Ketik: " + session.reference_text
+	else:
+		reference_label.text = "Mode Bebas: ketik apa saja"
 	text_label.text = controller.text_logic.get_display_text() + "|"
+	timer_label.text = _timer_text(now)
 	status_label.text = controller.monitor.get_status_text()
-	debug_label.text = _debug_text()
+	if debug_label.visible:
+		debug_label.text = _debug_text()
+
+func _timer_text(now: float) -> String:
+	if session.mode != SessionLogic.Mode.TEST:
+		if session.state == SessionLogic.State.FINISHED:
+			return "Sesi bebas selesai"
+		return "Mode Bebas: tekan Selesai untuk mengakhiri"
+	match session.state:
+		SessionLogic.State.READY:
+			return "Waktu: %.0f detik (mulai saat ketukan pertama)" % session.duration
+		SessionLogic.State.RUNNING:
+			return "Sisa waktu: %.1f detik" % session.remaining(now)
+		SessionLogic.State.INTERRUPTED:
+			return "TERGANGGU: pelacakan hilang, timer berhenti (sisa %.1f detik)" % session.remaining(now)
+		SessionLogic.State.FINISHED:
+			return "Waktu habis"
+	return ""
 
 func _on_message(text: String) -> void:
 	var frame: Variant = LandmarkParser.parse(text)
@@ -52,6 +115,39 @@ func _on_closed() -> void:
 
 func _on_zone_tapped(zone_id: String, label: String) -> void:
 	print("Ketuk: ", zone_id, " -> ", label)
+	session.note_input(_now())
+
+func _on_tracking_lost() -> void:
+	# Kehilangan terdeteksi setelah stale_timeout, jadi mundurkan waktu henti.
+	session.interrupt(_now() - controller.monitor.stale_timeout)
+
+func _on_tracking_back() -> void:
+	session.resume(_now())
+
+func _on_session_finished() -> void:
+	controller.input_enabled = false
+	controller.text_logic.finalize()
+	var summary: Dictionary = session.build_summary(controller.text_logic.get_text())
+	var line: String = "SESI SELESAI | hasil ketikan: \"%s\"" % summary["typed_text"]
+	if summary["mode"] == "TEST":
+		line += "\nacuan: \"%s\"" % summary["reference_text"]
+	if summary["interrupted"]:
+		line += "\n(sesi ditandai TERGANGGU: %d kali)" % summary["interruption_count"]
+	line += "\nWPM dan TER ditambahkan di tahap berikutnya."
+	result_label.text = line
+	print(summary)
+
+func _on_free_pressed() -> void:
+	_start_session(SessionLogic.Mode.FREE)
+
+func _on_test_pressed() -> void:
+	_start_session(SessionLogic.Mode.TEST)
+
+func _on_finish_pressed() -> void:
+	session.finish(_now())
+
+func _on_debug_pressed() -> void:
+	debug_label.visible = not debug_label.visible
 
 func _debug_text() -> String:
 	if _last_frame == null:
@@ -69,7 +165,8 @@ func _debug_text() -> String:
 		rows.append([d, str(zone_id)])
 	rows.sort_custom(func(a, b): return a[0] < b[0])
 	var text: String = head + "ukuran tangan %d px\n" % int(CollisionDetector.hand_size(pts))
-	for r in rows:
+	for i in 5:
+		var r: Array = rows[i]
 		var finger: String = str(r[1]).split("_")[0]
 		var th: float = controller.enter_thresholds.get(finger, 0.2)
 		var mark: String = "  <-- MENYENTUH" if r[0] >= 0.0 and r[0] < th else ""

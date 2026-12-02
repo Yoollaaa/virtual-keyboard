@@ -14,6 +14,7 @@ var exit_factor: float = 1.3
 var confirm_frames: int = 3
 # Zona lain baru boleh mengambil alih kandidat jika lebih dekat minimal sekian.
 var switch_margin: float = 0.03
+var input_enabled: bool = true
 
 var _touch_state: Dictionary = {}
 var _candidate_zone: String = ""
@@ -84,8 +85,9 @@ func process_frame(frame: Variant, now: float) -> String:
 			_candidate_frames = 1
 		if _candidate_frames >= confirm_frames:
 			var label: String = ZoneMap.get_label(best_zone)
-			text_logic.tap(label, now)
-			zone_tapped.emit(best_zone, label)
+			if input_enabled:
+				text_logic.tap(label, now)
+				zone_tapped.emit(best_zone, label)
 			tapped = best_zone
 			_fired = true
 	return tapped

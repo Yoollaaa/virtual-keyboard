@@ -71,7 +71,7 @@ func test_threshold_differs_per_finger():
 func test_hysteresis_keeps_touch_between_thresholds():
 	_connect_clean()
 	c.process_frame(_touch("telunjuk_atas", 0.05), 0.1)
-	assert_eq(c.process_frame(_touch("telunjuk_atas", 0.25), 0.2), "")
+	assert_eq(c.process_frame(_touch("telunjuk_atas", 0.18), 0.2), "")
 	c.process_frame(_touch("telunjuk_atas", 0.40), 0.3)
 	c.process_frame(_touch("telunjuk_atas", 0.05), 0.4)
 	assert_eq(c.text_logic.get_pending(), "e")
@@ -157,3 +157,9 @@ func test_clear_winner_switches_candidate():
 	c.process_frame(_hand(Vector2(-2.95, 1.24), 0.1), 0.1)
 	c.process_frame(_hand(Vector2(-2.95, 1.14), 0.1), 0.2)
 	assert_eq(c.process_frame(_hand(Vector2(-2.95, 1.14), 0.1), 0.3), "telunjuk_tengah")
+
+func test_input_disabled_blocks_typing():
+	_connect_clean()
+	c.input_enabled = false
+	assert_eq(c.process_frame(_touch("telunjuk_atas"), 0.1), "telunjuk_atas")
+	assert_eq(c.text_logic.get_pending(), "")

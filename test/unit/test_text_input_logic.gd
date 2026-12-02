@@ -102,12 +102,6 @@ func test_enter_test_mode_does_not_change_buffer():
 	t.tap("ENTER", 0.4)
 	assert_eq(t.get_text(), "a ")
 
-func test_enter_test_mode_confirms_pending_without_newline():
-	t.mode = TextInputLogic.Mode.TEST
-	t.tap("abc", 0.0)
-	t.tap("ENTER", 0.2)
-	assert_eq(t.get_text(), "a")
-
 # 5j. Kata utuh: "halo"
 func test_whole_word_halo():
 	t.tap("ghi", 0.0)
@@ -127,5 +121,18 @@ func test_cancel_pending_keeps_confirmed_text():
 	t.tap("abc", 0.0)
 	t.tap("def", 0.2)
 	t.cancel_pending()
+	assert_eq(t.get_text(), "a")
+	assert_eq(t.get_pending(), "")
+
+func test_enter_test_mode_is_ignored_even_with_pending():
+	t.mode = TextInputLogic.Mode.TEST
+	t.tap("abc", 0.0)
+	t.tap("ENTER", 0.2)
+	assert_eq(t.get_text(), "")
+	assert_eq(t.get_pending(), "a")
+
+func test_finalize_confirms_pending():
+	t.tap("abc", 0.0)
+	t.finalize()
 	assert_eq(t.get_text(), "a")
 	assert_eq(t.get_pending(), "")

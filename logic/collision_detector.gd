@@ -9,10 +9,10 @@ const MIN_HAND_SIZE := 0.0001
 # Ambang awal (rasio terhadap ukuran tangan). Ini nilai sementara,
 # akan disetel lewat percobaan dengan data nyata.
 const DEFAULT_THRESHOLDS := {
-	"telunjuk": 0.20,
-	"tengah": 0.20,
-	"manis": 0.20,
-	"kelingking": 0.20,
+	"telunjuk": 0.15,
+	"tengah": 0.15,
+	"manis": 0.15,
+	"kelingking": 0.15,
 }
 
 ## Ukuran tangan = jarak 2D pergelangan ke pangkal jari tengah.
