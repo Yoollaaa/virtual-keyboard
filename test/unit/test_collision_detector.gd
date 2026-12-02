@@ -31,8 +31,8 @@ func test_boundary_equal_is_false():
 
 func test_different_thresholds_per_finger():
 	var d := 0.22
-	assert_false(CollisionDetector.is_touching(d, CollisionDetector.DEFAULT_THRESHOLDS["telunjuk"]))
-	assert_true(CollisionDetector.is_touching(d, CollisionDetector.DEFAULT_THRESHOLDS["tengah"]))
+	assert_false(CollisionDetector.is_touching(d, 0.20))
+	assert_true(CollisionDetector.is_touching(d, 0.25))
 
 func test_invalid_distance_is_not_touch():
 	assert_false(CollisionDetector.is_touching(-1.0, 0.20))
@@ -60,3 +60,17 @@ func test_hysteresis_release():
 
 func test_hysteresis_invalid_distance_releases():
 	assert_false(CollisionDetector.update_touch(true, -1.0, 0.20, 0.30))
+	
+func test_distance_to_segment_midpoint():
+	var p: Array = []
+	for i in 21:
+		p.append(Vector2(5, 5))
+	p[0] = Vector2(0, 0)
+	p[9] = Vector2(0, 1)       # ukuran tangan 1.0
+	p[4] = Vector2(1, 0)       # ujung ibu jari
+	p[7] = Vector2(1.0, 0.1)
+	p[8] = Vector2(1.0, 0.3)   # titik tengah = (1.0, 0.2)
+	assert_almost_eq(CollisionDetector.normalized_distance_to_segment(p, 7, 8), 0.2, 0.0001)
+
+func test_segment_distance_invalid_returns_minus_one():
+	assert_eq(CollisionDetector.normalized_distance_to_segment([Vector2(0, 0)], 7, 8), -1.0)

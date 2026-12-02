@@ -19,14 +19,13 @@ const ZONES := {
 
 const COMMANDS := ["ENTER", "SPACE", "DELETE", "CLEAR"]
 
-# SEMENTARA: titik landmark yang mewakili tiap zona (indeks MediaPipe).
-# atas = ujung jari, tengah = sendi tengah, bawah = sendi pangkal.
-# Belum dikonfirmasi dengan rancangan P3, jadi sengaja dipisah di sini.
-const LANDMARK_INDEX := {
-	"telunjuk_atas": 8, "telunjuk_tengah": 7, "telunjuk_bawah": 6,
-	"tengah_atas": 12, "tengah_tengah": 11, "tengah_bawah": 10,
-	"manis_atas": 16, "manis_tengah": 15, "manis_bawah": 14,
-	"kelingking_atas": 20, "kelingking_tengah": 19, "kelingking_bawah": 18,
+# Zona = ruas jari = segmen di antara dua landmark (indeks MediaPipe).
+# atas = ruas ujung, tengah = ruas tengah, bawah = ruas pangkal.
+const SEGMENTS := {
+	"telunjuk_atas": [7, 8], "telunjuk_tengah": [6, 7], "telunjuk_bawah": [5, 6],
+	"tengah_atas": [11, 12], "tengah_tengah": [10, 11], "tengah_bawah": [9, 10],
+	"manis_atas": [15, 16], "manis_tengah": [14, 15], "manis_bawah": [13, 14],
+	"kelingking_atas": [19, 20], "kelingking_tengah": [18, 19], "kelingking_bawah": [17, 18],
 }
 
 ## Mengembalikan kelompok huruf (mis. "abc") atau nama perintah (mis. "ENTER").
@@ -42,11 +41,11 @@ static func is_command(label: String) -> bool:
 static func is_letter_group(label: String) -> bool:
 	return not is_command(label) and label.length() > 0
 
-## Mengembalikan indeks landmark untuk zona, atau -1 jika tidak dikenal.
-static func get_landmark_index(zone_id: String) -> int:
-	if LANDMARK_INDEX.has(zone_id):
-		return LANDMARK_INDEX[zone_id]
-	return -1
+## Mengembalikan [landmark_a, landmark_b] untuk zona, atau [] jika tidak dikenal.
+static func get_segment(zone_id: String) -> Array:
+	if SEGMENTS.has(zone_id):
+		return SEGMENTS[zone_id]
+	return []
 
 static func all_zone_ids() -> Array:
 	return ZONES.keys()

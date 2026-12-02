@@ -35,10 +35,17 @@ func test_is_letter_group():
 	assert_true(ZoneMap.is_letter_group("wxyz"))
 	assert_false(ZoneMap.is_letter_group("CLEAR"))
 
-func test_every_zone_has_landmark_index():
+func test_every_zone_has_segment_of_adjacent_landmarks():
 	for z in ZoneMap.all_zone_ids():
-		var idx := ZoneMap.get_landmark_index(z)
-		assert_true(idx >= 5 and idx <= 20, "indeks salah untuk " + z)
+		var seg: Array = ZoneMap.get_segment(z)
+		assert_eq(seg.size(), 2, "segmen salah: " + str(z))
+		assert_eq(seg[1] - seg[0], 1, "bukan landmark bersebelahan: " + str(z))
+		assert_true(seg[0] >= 5 and seg[1] <= 20, "indeks di luar jari: " + str(z))
 
-func test_unknown_zone_landmark_is_minus_one():
-	assert_eq(ZoneMap.get_landmark_index("tidak_ada"), -1)
+func test_telunjuk_segments():
+	assert_eq(ZoneMap.get_segment("telunjuk_atas"), [7, 8])
+	assert_eq(ZoneMap.get_segment("telunjuk_tengah"), [6, 7])
+	assert_eq(ZoneMap.get_segment("telunjuk_bawah"), [5, 6])
+
+func test_unknown_zone_segment_is_empty():
+	assert_eq(ZoneMap.get_segment("tidak_ada").size(), 0)
